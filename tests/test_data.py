@@ -18,7 +18,7 @@ def test_donnees_brutes_et_empreinte():
     assert not df.drop(columns=["evenement_nom"]).isna().any().any()
 
 
-def test_decoupage_sans_chevauchement():
+def test_taille_decoupage_et_classes():
     train = pd.read_csv(ROOT / "data/processed/train.csv")
     test = pd.read_csv(ROOT / "data/processed/test.csv")
     assert len(train) + len(test) == 1344

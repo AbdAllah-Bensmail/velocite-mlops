@@ -93,6 +93,23 @@ F1 et de 0.75 pour ROC AUC sont placés sous le résultat initial, tout en bloqu
 un modèle sensiblement dégradé. Ces données étant partiellement simulées, ces
 scores ne prouvent pas la performance sur un vrai opérateur.
 
+Contrôle effectué deux fois de suite, sans modifier les fichiers du projet :
+
+```text
+$ ./run.sh
+MD5 données : 085c66ad831a5ad760de91d04b73a920
+{'accuracy': 0.829, 'f1': 0.5893, 'roc_auc': 0.8503}
+$ shasum -a 256 metrics.json
+081a0c92512032504330568a7fa6b8228ebde6989d53bc69db2533af6e7b5c48  metrics.json
+$ ./run.sh
+MD5 données : 085c66ad831a5ad760de91d04b73a920
+{'accuracy': 0.829, 'f1': 0.5893, 'roc_auc': 0.8503}
+$ shasum -a 256 metrics.json
+081a0c92512032504330568a7fa6b8228ebde6989d53bc69db2533af6e7b5c48  metrics.json
+$ git status --short
+(aucune sortie)
+```
+
 ## Défauts trouvés
 
 - Découpage train/test sans graine : résultat variable ; `prepare.seed` est désormais appliqué.
@@ -109,19 +126,28 @@ scores ne prouvent pas la performance sur un vrai opérateur.
 `docker compose up --build -d` construit le modèle et lance l'API. `docker compose ps`
 affiche `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
 avec un utilisateur non-root (`appuser`).
+Cela limite les droits du service dans le conteneur si l'API rencontre un défaut ;
+la commande `docker exec velocite-api-1 whoami` prouve ce réglage.
 
 Vérifications effectuées sur Docker Desktop le 6 décembre 2026 :
 
 ```text
 $ docker compose ps
-velocite-api-1   velocite:1.1.0   ...   Up (healthy)   0.0.0.0:8000->8000/tcp
+NAME             IMAGE            COMMAND                  SERVICE   CREATED       STATUS                 PORTS
+velocite-api-1   velocite:1.1.0   "uvicorn app.main:ap…"   api       2 hours ago   Up 2 hours (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
 $ docker exec velocite-api-1 whoami
 appuser
 $ curl http://127.0.0.1:8000/health
 {"status":"ok","version":"1.1.0"}
-$ curl -X POST http://127.0.0.1:8000/predict ...  # relevé de concert ci-dessus
-{"risque":0.61,"vide_dans_1h":true}  # HTTP 200
-$ curl -X POST http://127.0.0.1:8000/predict ...  # même relevé, meteo=neige
+```
+
+Réponses de `/predict` au relevé de concert donné plus haut, puis au même relevé
+avec `"meteo":"neige"` :
+
+```text
+{"risque":0.61,"vide_dans_1h":true}
+HTTP 200
+{"detail":[{"type":"literal_error","loc":["body","meteo"],"msg":"Input should be 'soleil', 'nuageux' or 'pluie'","input":"neige","ctx":{"expected":"'soleil', 'nuageux' or 'pluie'"}}]}
 HTTP 422
 ```
 
