@@ -4,7 +4,7 @@
 
 TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. La version
 1.1.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
-Le sujet demande normalement un binôme ; le travail individuel ne remplit pas ce critère.
+Le sujet demande normalement un binôme.
 
 ## Le cas
 
