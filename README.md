@@ -1,5 +1,7 @@
 # VéloCité : la station de vélos de l'Accor Arena sera-t-elle vide dans l'heure ?
 
+[![CI](https://github.com/AbdAllah-Bensmail/velocite-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdAllah-Bensmail/velocite-mlops/actions/workflows/ci.yml)
+
 TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. La version
 1.1.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
 Le sujet demande normalement un binôme ; le travail individuel ne remplit pas ce critère.
@@ -55,9 +57,13 @@ tests/                     tests pytest des données, de la qualité et de l'API
 ## Installation (Python 3.12 conseillé)
 
 ```bash
+git clone https://github.com/AbdAllah-Bensmail/velocite-mlops.git
+cd velocite-mlops
 python -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
+./run.sh
+pytest
 ```
 
 Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte.
@@ -101,8 +107,23 @@ scores ne prouvent pas la performance sur un vrai opérateur.
 ## Conteneur
 
 `docker compose up --build -d` construit le modèle et lance l'API. `docker compose ps`
-doit afficher `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
-avec un utilisateur non-root.
+affiche `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
+avec un utilisateur non-root (`appuser`).
+
+Vérifications effectuées sur Docker Desktop le 6 décembre 2026 :
+
+```text
+$ docker compose ps
+velocite-api-1   velocite:1.1.0   ...   Up (healthy)   0.0.0.0:8000->8000/tcp
+$ docker exec velocite-api-1 whoami
+appuser
+$ curl http://127.0.0.1:8000/health
+{"status":"ok","version":"1.1.0"}
+$ curl -X POST http://127.0.0.1:8000/predict ...  # relevé de concert ci-dessus
+{"risque":0.61,"vide_dans_1h":true}  # HTTP 200
+$ curl -X POST http://127.0.0.1:8000/predict ...  # même relevé, meteo=neige
+HTTP 422
+```
 
 ## Versions et décision
 
@@ -121,5 +142,17 @@ Avec Docker installé, construire chaque image depuis son étiquette avec
 `docker build -t velocite:1.0.0 .` puis `docker build -t velocite:1.1.0 .` dans
 chaque version respective. Lancer `docker run --rm -p 8000:8000 velocite:1.1.0`,
 vérifier `curl http://localhost:8000/health`, arrêter, puis faire de même avec
-`velocite:1.0.0`. La construction et ce retour arrière Docker restent à vérifier
-sur un poste équipé de Docker.
+`velocite:1.0.0`. Les deux images ont été construites depuis leurs étiquettes Git,
+et le retour arrière a été vérifié :
+
+```text
+velocite:1.1.0  /health -> {"status":"ok","version":"1.1.0"}  (healthy)
+velocite:1.0.0  /health -> {"status":"ok","version":"1.0.0"}  (healthy)
+velocite:1.1.0  /health -> {"status":"ok","version":"1.1.0"}  (healthy)
+```
+
+## Intégration continue
+
+Le workflow `.github/workflows/ci.yml` lance `./run.sh` puis `pytest` à chaque push
+et pull request. Le badge ci-dessus montre le résultat du dernier passage sur GitHub.
+Une exécution locale des mêmes commandes a réussi sur les deux versions.
