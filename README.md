@@ -1,7 +1,9 @@
 # VéloCité : la station de vélos de l'Accor Arena sera-t-elle vide dans l'heure ?
 
-TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. Cette version
-1.0.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
+[![CI](https://github.com/AbdAllah-Bensmail/velocite-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdAllah-Bensmail/velocite-mlops/actions/workflows/ci.yml)
+
+TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. La version
+1.1.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
 Le sujet demande normalement un binôme ; le travail individuel ne remplit pas ce critère.
 
 ## Le cas
@@ -55,9 +57,13 @@ tests/                     tests pytest des données, de la qualité et de l'API
 ## Installation (Python 3.12 conseillé)
 
 ```bash
+git clone https://github.com/AbdAllah-Bensmail/velocite-mlops.git
+cd velocite-mlops
 python -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
+./run.sh
+pytest
 ```
 
 Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte.
@@ -82,7 +88,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 
 Empreinte MD5 de `data/raw/releves.csv` : `085c66ad831a5ad760de91d04b73a920`.
 Avec les paramètres de `params.yaml`, deux exécutions de `./run.sh` donnent les mêmes
-métriques : accuracy 0.8104, F1 0.5641, ROC AUC 0.8493. Les seuils de 0.55 pour
+métriques : accuracy 0.8290, F1 0.5893, ROC AUC 0.8503. Les seuils de 0.55 pour
 F1 et de 0.75 pour ROC AUC sont placés sous le résultat initial, tout en bloquant
 un modèle sensiblement dégradé. Ces données étant partiellement simulées, ces
 scores ne prouvent pas la performance sur un vrai opérateur.
@@ -101,5 +107,52 @@ scores ne prouvent pas la performance sur un vrai opérateur.
 ## Conteneur
 
 `docker compose up --build -d` construit le modèle et lance l'API. `docker compose ps`
-doit afficher `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
-avec un utilisateur non-root.
+affiche `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
+avec un utilisateur non-root (`appuser`).
+
+Vérifications effectuées sur Docker Desktop le 6 décembre 2026 :
+
+```text
+$ docker compose ps
+velocite-api-1   velocite:1.1.0   ...   Up (healthy)   0.0.0.0:8000->8000/tcp
+$ docker exec velocite-api-1 whoami
+appuser
+$ curl http://127.0.0.1:8000/health
+{"status":"ok","version":"1.1.0"}
+$ curl -X POST http://127.0.0.1:8000/predict ...  # relevé de concert ci-dessus
+{"risque":0.61,"vide_dans_1h":true}  # HTTP 200
+$ curl -X POST http://127.0.0.1:8000/predict ...  # même relevé, meteo=neige
+HTTP 422
+```
+
+## Versions et décision
+
+| Version | max_depth | Accuracy | F1 | ROC AUC |
+| --- | ---: | ---: | ---: | ---: |
+| 1.0.0 | 8 | 0.8104 | 0.5641 | 0.8493 |
+| 1.1.0 | 10 | 0.8290 | 0.5893 | 0.8503 |
+
+La 1.1.0 est meilleure sur les trois métriques du même jeu de test. Je la garderais
+en service pour cette démonstration ; une validation sur des données réelles serait
+nécessaire avant un usage opérationnel.
+
+Pour comparer les deux versions localement : `git checkout v1.0.0`, puis `./run.sh`
+et `pytest` ; refaire avec `git checkout v1.1.0`. Revenir ensuite à `git switch main`.
+Avec Docker installé, construire chaque image depuis son étiquette avec
+`docker build -t velocite:1.0.0 .` puis `docker build -t velocite:1.1.0 .` dans
+chaque version respective. Lancer `docker run --rm -p 8000:8000 velocite:1.1.0`,
+vérifier `curl http://localhost:8000/health`, arrêter, puis faire de même avec
+`velocite:1.0.0`. Les deux images ont été construites depuis leurs étiquettes Git,
+et le retour arrière a été vérifié :
+
+```text
+velocite:1.1.0  /health -> {"status":"ok","version":"1.1.0"}  (healthy)
+velocite:1.0.0  /health -> {"status":"ok","version":"1.0.0"}  (healthy)
+velocite:1.1.0  /health -> {"status":"ok","version":"1.1.0"}  (healthy)
+```
+
+## Intégration continue
+
+Le workflow `.github/workflows/ci.yml` lance `./run.sh` puis `pytest` à chaque push
+et pull request. Le badge ci-dessus montre le résultat du dernier passage sur GitHub.
+Une exécution locale des mêmes commandes a réussi sur les deux versions.
