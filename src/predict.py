@@ -4,6 +4,7 @@ Usage : python src/predict.py data/raw/releves.csv
 """
 import pickle
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -23,7 +24,8 @@ def preparer(df, colonnes_modele):
 
 
 def charger_modele(chemin="models/model.pkl"):
-    return pickle.load(open(chemin, "rb"))
+    with Path(chemin).open("rb") as fichier:
+        return pickle.load(fichier)
 
 
 if __name__ == "__main__":

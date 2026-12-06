@@ -1,9 +1,8 @@
 # VéloCité : la station de vélos de l'Accor Arena sera-t-elle vide dans l'heure ?
 
-TP maison du cours MLOps (aivancity, PGE3), **en binôme**. **Version de départ** : le prototype
-d'un data scientist, qui « marche sur son PC ». À vous d'en faire un service
-reproductible, testé, intégré en continu, conteneurisé et livré en **deux versions** (consignes :
-`tp-maison-velocite.html`). À rendre le **dimanche 6 décembre 2026 à 23h59**, sur Blackboard : le **projet en ZIP** + le lien du **dépôt GitHub public**.
+TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. Cette version
+1.0.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
+Le sujet demande normalement un binôme ; le travail individuel ne remplit pas ce critère.
 
 ## Le cas
 
@@ -50,7 +49,7 @@ src/train.py               entraînement -> models/model.pkl
 src/evaluate.py            évaluation -> metrics.json
 src/predict.py             prédiction sur un CSV
 app/main.py                API FastAPI (/health, /predict)
-tests/                     tests pytest (test_api.py : squelette à compléter)
+tests/                     tests pytest des données, de la qualité et de l'API
 ```
 
 ## Installation (Python 3.12 conseillé)
@@ -66,11 +65,9 @@ Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte.
 ## Utilisation (toujours depuis la racine du projet)
 
 ```bash
-python src/prepare.py
-python src/train.py
-python src/evaluate.py
+./run.sh                       # préparation, entraînement, qualité
 python src/predict.py data/raw/releves.csv
-pytest                             # test_api.py : 2 tests « skipped » à compléter
+pytest
 uvicorn app.main:app --port 8000   # puis http://127.0.0.1:8000/docs
 ```
 
@@ -80,3 +77,29 @@ Exemple : sortie de concert, un mardi soir de pluie, 3 vélos restants :
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
   -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"pluie","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
 ```
+
+## Reproductibilité et qualité
+
+Empreinte MD5 de `data/raw/releves.csv` : `085c66ad831a5ad760de91d04b73a920`.
+Avec les paramètres de `params.yaml`, deux exécutions de `./run.sh` donnent les mêmes
+métriques : accuracy 0.8104, F1 0.5641, ROC AUC 0.8493. Les seuils de 0.55 pour
+F1 et de 0.75 pour ROC AUC sont placés sous le résultat initial, tout en bloquant
+un modèle sensiblement dégradé. Ces données étant partiellement simulées, ces
+scores ne prouvent pas la performance sur un vrai opérateur.
+
+## Défauts trouvés
+
+- Découpage train/test sans graine : résultat variable ; `prepare.seed` est désormais appliqué.
+- Forêt aléatoire sans graine : arbres et scores variables ; `train.seed` est désormais appliqué.
+- Dépendances non figées : installation future incertaine ; versions exactes dans `requirements.txt`.
+- Encodage dupliqué : risque de divergence entre entraînement et prédiction ; fonction commune `preparer`.
+- Aucune porte de qualité : un mauvais modèle pouvait être livré ; `evaluate.py` échoue sous les seuils.
+- API trop permissive : `neige` causait une erreur serveur et `heure: 25` passait ; validation Pydantic et erreur 422.
+- Tests API incomplets : deux tests ignorés ; tests HTTP, données et qualité ajoutés.
+- Modèle absent du dépôt : il faut exécuter `./run.sh` avant de démarrer l'API ; le Dockerfile le fait pendant la construction.
+
+## Conteneur
+
+`docker compose up --build -d` construit le modèle et lance l'API. `docker compose ps`
+doit afficher `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
+avec un utilisateur non-root.

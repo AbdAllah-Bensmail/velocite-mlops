@@ -1,31 +1,36 @@
-"""API de prédiction VéloCité (version de départ)."""
+"""API de prédiction VéloCité."""
 import sys
+from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-sys.path.append("src")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 from predict import charger_modele, preparer  # noqa: E402
 
 app = FastAPI(title="VéloCité - station Accor Arena vide dans l'heure")
-model = charger_modele("models/model.pkl")
+model = charger_modele(ROOT / "models/model.pkl")
 
 
 class Releve(BaseModel):
-    heure: int
-    jour_semaine: str
-    vacances_scolaires: int
-    jour_ferie: int
-    meteo: str
+    model_config = ConfigDict(extra="forbid")
+
+    heure: int = Field(ge=0, le=23)
+    jour_semaine: Literal["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    vacances_scolaires: Literal[0, 1]
+    jour_ferie: Literal[0, 1]
+    meteo: Literal["soleil", "nuageux", "pluie"]
     temperature: float
-    velos_dispo: int
-    evenement_arena: str
+    velos_dispo: int = Field(ge=0, le=35)
+    evenement_arena: Literal["aucun", "concert", "spectacle"]
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": (ROOT / "VERSION").read_text().strip()}
 
 
 @app.post("/predict")

@@ -1,4 +1,4 @@
-# Paramètres du projet (certains ne sont pas encore lus par le code : à vous de le voir)
+# Tous les paramètres du pipeline sont lus par le code.
 prepare:
   test_size: 0.2
   seed: 42
@@ -7,3 +7,7 @@ train:
   n_estimators: 200
   max_depth: 8
   seed: 42
+
+quality:
+  min_roc_auc: 0.75
+  min_f1: 0.55
