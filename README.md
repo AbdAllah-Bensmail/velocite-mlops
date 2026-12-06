@@ -1,7 +1,7 @@
 # VéloCité : la station de vélos de l'Accor Arena sera-t-elle vide dans l'heure ?
 
-TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. Cette version
-1.0.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
+TP maison du cours MLOps (aivancity, PGE3), réalisé individuellement. La version
+1.1.0 rend le prototype reproductible, testé, intégré en continu et conteneurisé.
 Le sujet demande normalement un binôme ; le travail individuel ne remplit pas ce critère.
 
 ## Le cas
@@ -82,7 +82,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 
 Empreinte MD5 de `data/raw/releves.csv` : `085c66ad831a5ad760de91d04b73a920`.
 Avec les paramètres de `params.yaml`, deux exécutions de `./run.sh` donnent les mêmes
-métriques : accuracy 0.8104, F1 0.5641, ROC AUC 0.8493. Les seuils de 0.55 pour
+métriques : accuracy 0.8290, F1 0.5893, ROC AUC 0.8503. Les seuils de 0.55 pour
 F1 et de 0.75 pour ROC AUC sont placés sous le résultat initial, tout en bloquant
 un modèle sensiblement dégradé. Ces données étant partiellement simulées, ces
 scores ne prouvent pas la performance sur un vrai opérateur.
@@ -103,3 +103,23 @@ scores ne prouvent pas la performance sur un vrai opérateur.
 `docker compose up --build -d` construit le modèle et lance l'API. `docker compose ps`
 doit afficher `healthy` ; `docker compose down` l'arrête. L'image exécute l'API
 avec un utilisateur non-root.
+
+## Versions et décision
+
+| Version | max_depth | Accuracy | F1 | ROC AUC |
+| --- | ---: | ---: | ---: | ---: |
+| 1.0.0 | 8 | 0.8104 | 0.5641 | 0.8493 |
+| 1.1.0 | 10 | 0.8290 | 0.5893 | 0.8503 |
+
+La 1.1.0 est meilleure sur les trois métriques du même jeu de test. Je la garderais
+en service pour cette démonstration ; une validation sur des données réelles serait
+nécessaire avant un usage opérationnel.
+
+Pour comparer les deux versions localement : `git checkout v1.0.0`, puis `./run.sh`
+et `pytest` ; refaire avec `git checkout v1.1.0`. Revenir ensuite à `git switch main`.
+Avec Docker installé, construire chaque image depuis son étiquette avec
+`docker build -t velocite:1.0.0 .` puis `docker build -t velocite:1.1.0 .` dans
+chaque version respective. Lancer `docker run --rm -p 8000:8000 velocite:1.1.0`,
+vérifier `curl http://localhost:8000/health`, arrêter, puis faire de même avec
+`velocite:1.0.0`. La construction et ce retour arrière Docker restent à vérifier
+sur un poste équipé de Docker.
